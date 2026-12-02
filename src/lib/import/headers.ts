@@ -2,7 +2,20 @@
 // так выгрузка переживёт лишние или переставленные колонки.
 import { payMethod, type ProductRow, type SaleRow } from "./reports";
 
+export type ReceiptRow = {
+  date: string;
+  article: string;
+  barcode: string;
+  name: string;
+  color: string;
+  size: string;
+  qty: number;
+  /** закуп за штуку (наличный или безналичный — какой указан) */
+  cost: number;
+};
+
 export type HeaderParse =
+  | { kind: "receipts"; store: string; from: string; to: string; rows: ReceiptRow[] }
   | { kind: "stock"; store: string; rows: ProductRow[]; /** есть ли в отчёте цена закупа */ hasCost: boolean }
   | { kind: "sales"; store: string; from: string; to: string; rows: SaleRow[] }
   | { kind: "unknown" };
@@ -49,6 +62,41 @@ export function parseByHeaders(rows: string[][]): HeaderParse {
     name: col((l) => l.includes("наимен")),
     date: col((l) => l.startsWith("дата")),
   };
+
+  // «Отчет по приходу»: поступления товара с ценой закупа
+  const receiptDate = col((l) => l.includes("датаприход"));
+  if (receiptDate >= 0) {
+    const qty = col((l) => l.startsWith("кол"));
+    const costCols = labels.map((l, i) => (l.includes("закуп") && l.endsWith("цена") ? i : -1)).filter((i) => i >= 0);
+    const color = col((l) => l.startsWith("цвет"));
+    const size = col((l) => l.startsWith("размер"));
+    const out: ReceiptRow[] = [];
+    for (const r of body) {
+      const date = isoDate(r[receiptDate] ?? "");
+      const barcode = squash(r[c.barcode]);
+      if (!date || !/^\d{6,}$/.test(barcode)) continue;
+      out.push({
+        date,
+        article: squash(r[c.article]),
+        barcode,
+        name: clean(r[c.name]),
+        color: color >= 0 ? dash(clean(r[color])) : "",
+        size: size >= 0 ? dash(clean(r[size])) : "",
+        qty: num(r[qty]),
+        cost: Math.max(0, ...costCols.map((i) => money(r[i]))),
+      });
+    }
+    const head = rows.slice(0, h).flat().map(clean).join(" ");
+    const p = /с\s*(\d\d\.\d\d\.\d{4})\s*по\s*(\d\d\.\d\d\.\d{4})/.exec(head);
+    const dates = out.map((x) => x.date).sort();
+    return {
+      kind: "receipts",
+      store,
+      from: p ? isoDate(p[1])! : dates[0] ?? "",
+      to: p ? isoDate(p[2])! : dates[dates.length - 1] ?? "",
+      rows: out,
+    };
+  }
 
   if (c.date >= 0) {
     const sum = col((l) => l === "сумма");

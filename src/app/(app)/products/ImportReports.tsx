@@ -2,15 +2,16 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { importSales, importStock } from "./actions";
+import { importReceipts, importSales, importStock } from "./actions";
 import { detectReport, parseSales, parseStock, type ProductRow, type SaleRow } from "@/lib/import/reports";
 import { extractRows } from "@/lib/import/pdfTable";
-import { parseByHeaders } from "@/lib/import/headers";
+import { parseByHeaders, type ReceiptRow } from "@/lib/import/headers";
 import { formatTenge } from "@/lib/finance/format";
 
 type Parsed =
   | { file: string; kind: "stock"; store: string; rows: ProductRow[]; hasCost: boolean }
   | { file: string; kind: "sales"; store: string; from: string; to: string; rows: SaleRow[] }
+  | { file: string; kind: "receipts"; store: string; from: string; to: string; rows: ReceiptRow[] }
   | { file: string; kind: "error"; error: string };
 
 const ru = (d: string) => d.split("-").reverse().join(".");
@@ -63,8 +64,9 @@ export function ImportReports({ stores }: { stores: string[] }) {
     setResults([]);
     setBusy("read");
     const list = await Promise.all([...files].map(readFile));
-    // остатки раньше продаж: из них берётся закуп
-    list.sort((a, b) => (a.kind === "stock" ? -1 : 0) - (b.kind === "stock" ? -1 : 0));
+    // остатки и приход раньше продаж: из них берётся закуп
+    const order = { stock: 0, receipts: 1, sales: 2, error: 3 } as const;
+    list.sort((a, b) => order[a.kind] - order[b.kind]);
     setParsed(list);
     setBusy(null);
   }
@@ -78,7 +80,12 @@ export function ImportReports({ stores }: { stores: string[] }) {
         out.push({ ok: false, text: `${p.file}: выберите магазин` });
         continue;
       }
-      const r = p.kind === "stock" ? await importStock(p.store, p.rows, p.hasCost) : await importSales(p.store, p.rows);
+      const r =
+        p.kind === "stock"
+          ? await importStock(p.store, p.rows, p.hasCost)
+          : p.kind === "receipts"
+            ? await importReceipts(p.store, p.rows, p.from, p.to)
+            : await importSales(p.store, p.rows);
       out.push({ ok: !r.error, text: r.error ?? r.message ?? "" });
     }
     setResults(out);
@@ -94,7 +101,7 @@ export function ImportReports({ stores }: { stores: string[] }) {
       <div>
         <h2 className="font-semibold">Загрузить отчёты из кассы</h2>
         <p className="text-sm text-muted">
-          «Отчет по остаткам товаров» и «Отчет по продажам» из Beksar — PDF или Excel. Можно выбрать сразу несколько файлов.
+          Отчёты из Beksar: остатки, продажи, приход — PDF или Excel. Можно выбрать сразу несколько файлов.
         </p>
       </div>
       <label className="btn-ghost block cursor-pointer text-center">
@@ -144,6 +151,14 @@ export function ImportReports({ stores }: { stores: string[] }) {
                       В этом отчёте нет цены закупа — обновятся остатки и цены продажи. Для прибыли нужен «Отчет по остаткам товаров» с ценой закупа.
                     </div>
                   )}
+                </div>
+              )}
+              {p.kind === "receipts" && (
+                <div>
+                  <b>Приход {p.store}</b> {ru(p.from)} — {ru(p.to)}: {p.rows.length}{" "}
+                  {plural(p.rows.length, "поступление", "поступления", "поступлений")}, {p.rows.reduce((a, r) => a + r.qty, 0)} шт. на{" "}
+                  {formatTenge(p.rows.reduce((a, r) => a + r.qty * r.cost, 0))}
+                  <div className="text-xs text-muted">Обновится закуп этих товаров и закупки по дням за этот период.</div>
                 </div>
               )}
               {p.kind === "sales" && (

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createServerClient } from "@/lib/supabase/server";
 import { fetchAll } from "@/lib/data/fetchAll";
 import { aggregateDays, type ProductRow, type SaleRow } from "@/lib/import/reports";
+import type { ReceiptRow } from "@/lib/import/headers";
 
 type Sb = Awaited<ReturnType<typeof createServerClient>>;
 export type ImportResult = { error?: string; message?: string };
@@ -83,4 +84,50 @@ export async function importSales(storeName: string, sales: SaleRow[]): Promise<
   if (returned.count) parts.push(`возвратов не учтено — ${returned.count}`);
   if (unmatched.count) parts.push(`продаж без закупа — ${unmatched.count} (нет в отчёте по остаткам)`);
   return { message: parts.join("; ") };
+}
+
+const RECEIPT_NOTE = "Приход из Beksar";
+
+/** «Отчет по приходу»: закуп товаров + закупки по дням (повторная загрузка заменяет закупки за период). */
+export async function importReceipts(storeName: string, rows: ReceiptRow[], from: string, to: string): Promise<ImportResult> {
+  const dateOk = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d);
+  if (!Array.isArray(rows) || rows.length === 0 || rows.length > MAX_ROWS) return { error: "В отчёте нет поступлений" };
+  if (!dateOk(from) || !dateOk(to) || !rows.every((r) => r.barcode && dateOk(r.date) && isInt(r.cost) && typeof r.qty === "number"))
+    return { error: "Отчёт прочитан с ошибками — загрузите его ещё раз" };
+  const sb = await createServerClient();
+  const store = await findStore(sb, storeName);
+  if (!store) return { error: `Магазин «${storeName}» не найден — проверьте название в настройках` };
+
+  // закуп: последнее поступление по штрихкоду
+  const latest = new Map<string, ReceiptRow>();
+  for (const r of [...rows].sort((a, b) => a.date.localeCompare(b.date))) if (r.cost > 0) latest.set(r.barcode, r);
+  const now = new Date().toISOString();
+  const products = [...latest.values()].map((r) => ({
+    store_id: store.id,
+    article: r.article,
+    barcode: r.barcode,
+    name: r.name,
+    color: r.color,
+    size: r.size,
+    cost: r.cost,
+    updated_at: now,
+  }));
+  for (let i = 0; i < products.length; i += 500) {
+    const { error } = await sb.from("products").upsert(products.slice(i, i + 500), { onConflict: "user_id,store_id,barcode" });
+    if (error) return { error: "Не удалось сохранить закуп товаров" };
+  }
+
+  // закупки по дням
+  const byDay = new Map<string, number>();
+  for (const r of rows) byDay.set(r.date, (byDay.get(r.date) ?? 0) + Math.round(r.qty * r.cost));
+  const del = await sb.from("purchases").delete().eq("store_id", store.id).eq("note", RECEIPT_NOTE).gte("date", from).lte("date", to);
+  if (del.error) return { error: "Не удалось обновить закупки" };
+  const purchases = [...byDay].filter(([, amount]) => amount > 0).map(([date, amount]) => ({ store_id: store.id, date, amount, note: RECEIPT_NOTE }));
+  if (purchases.length) {
+    const { error } = await sb.from("purchases").insert(purchases);
+    if (error) return { error: "Не удалось сохранить закупки" };
+  }
+  revalidatePath("/", "layout");
+  const total = purchases.reduce((a, p) => a + p.amount, 0);
+  return { message: `${store.name}: закуп обновлён у ${products.length} товаров; закупок по дням — ${purchases.length} на ${total.toLocaleString("ru-RU")} ₸` };
 }

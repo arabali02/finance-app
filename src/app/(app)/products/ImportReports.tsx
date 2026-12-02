@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { importSales, importStock } from "./actions";
 import { detectReport, parseSales, parseStock, type ProductRow, type SaleRow } from "@/lib/import/reports";
 import { extractRows } from "@/lib/import/pdfTable";
+import { parseByHeaders } from "@/lib/import/headers";
 import { formatTenge } from "@/lib/finance/format";
 
 type Parsed =
@@ -13,6 +14,29 @@ type Parsed =
   | { file: string; kind: "error"; error: string };
 
 const ru = (d: string) => d.split("-").reverse().join(".");
+const plural = (n: number, one: string, few: string, many: string) => {
+  const m10 = n % 10, m100 = n % 100;
+  return m10 === 1 && m100 !== 11 ? one : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? few : many;
+};
+
+async function readXlsx(file: File): Promise<Parsed> {
+  try {
+    const { readXlsxRows } = await import("@/lib/import/excel");
+    const r = parseByHeaders(await readXlsxRows(await file.arrayBuffer()));
+    if (r.kind === "unknown")
+      return { file: file.name, kind: "error", error: "Не нашёл колонки отчёта (Штрихкод, Наименование, Цена закупа или Дата, Сумма)" };
+    return { file: file.name, ...r };
+  } catch {
+    return { file: file.name, kind: "error", error: "Не удалось прочитать Excel" };
+  }
+}
+
+async function readFile(file: File): Promise<Parsed> {
+  const name = file.name.toLowerCase();
+  if (name.endsWith(".xlsx")) return readXlsx(file);
+  if (name.endsWith(".xls")) return { file: file.name, kind: "error", error: "Старый формат .xls — сохраните как .xlsx или выгрузите в PDF" };
+  return readPdf(file);
+}
 
 async function readPdf(file: File): Promise<Parsed> {
   try {
@@ -21,7 +45,6 @@ async function readPdf(file: File): Promise<Parsed> {
     const rows = await extractRows(new Uint8Array(await file.arrayBuffer()), pdfjs as never);
     const info = detectReport(rows);
     if (info.kind === "unknown") return { file: file.name, kind: "error", error: "Не похоже на отчёт кассы (остатки или продажи)" };
-    if (!info.store) return { file: file.name, kind: "error", error: "В отчёте не найден магазин (Kemel или Jaryq)" };
     if (info.kind === "stock") return { file: file.name, kind: "stock", store: info.store, rows: parseStock(rows) };
     return { file: file.name, kind: "sales", store: info.store, from: info.from, to: info.to, rows: parseSales(rows) };
   } catch {
@@ -29,7 +52,7 @@ async function readPdf(file: File): Promise<Parsed> {
   }
 }
 
-export function ImportReports() {
+export function ImportReports({ stores }: { stores: string[] }) {
   const router = useRouter();
   const [parsed, setParsed] = useState<Parsed[]>([]);
   const [busy, setBusy] = useState<"read" | "save" | null>(null);
@@ -39,7 +62,7 @@ export function ImportReports() {
     if (!files?.length) return;
     setResults([]);
     setBusy("read");
-    const list = await Promise.all([...files].map(readPdf));
+    const list = await Promise.all([...files].map(readFile));
     // остатки раньше продаж: из них берётся закуп
     list.sort((a, b) => (a.kind === "stock" ? -1 : 0) - (b.kind === "stock" ? -1 : 0));
     setParsed(list);
@@ -51,6 +74,10 @@ export function ImportReports() {
     const out: { ok: boolean; text: string }[] = [];
     for (const p of parsed) {
       if (p.kind === "error") continue;
+      if (!p.store) {
+        out.push({ ok: false, text: `${p.file}: выберите магазин` });
+        continue;
+      }
       const r = p.kind === "stock" ? await importStock(p.store, p.rows) : await importSales(p.store, p.rows);
       out.push({ ok: !r.error, text: r.error ?? r.message ?? "" });
     }
@@ -67,14 +94,14 @@ export function ImportReports() {
       <div>
         <h2 className="font-semibold">Загрузить отчёты из кассы</h2>
         <p className="text-sm text-muted">
-          PDF «Отчет по остаткам товаров» и «Отчет по продажам». Можно выбрать сразу несколько файлов.
+          «Отчет по остаткам товаров» и «Отчет по продажам» из Beksar — PDF или Excel. Можно выбрать сразу несколько файлов.
         </p>
       </div>
       <label className="btn-ghost block cursor-pointer text-center">
-        {busy === "read" ? "Читаем файлы…" : "Выбрать PDF"}
+        {busy === "read" ? "Читаем файлы…" : "Выбрать файлы (PDF или Excel)"}
         <input
           type="file"
-          accept="application/pdf,.pdf"
+          accept="application/pdf,.pdf,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
           multiple
           className="sr-only"
           disabled={!!busy}
@@ -91,15 +118,30 @@ export function ImportReports() {
             <li key={i} className="rounded-xl bg-surface-2 p-3">
               <div className="truncate text-xs text-muted">{p.file}</div>
               {p.kind === "error" && <div className="text-negative">{p.error}</div>}
+              {p.kind !== "error" && (
+                <label className="mb-1 flex items-center gap-2">
+                  <span className="text-xs text-muted">Магазин</span>
+                  <select
+                    value={stores.find((s) => s.toLowerCase() === p.store.toLowerCase()) ?? ""}
+                    onChange={(e) => setParsed((list) => list.map((q, j) => (j === i ? { ...q, store: e.target.value } : q)))}
+                    className="rounded-lg border border-border bg-surface px-2 py-1 text-sm"
+                  >
+                    <option value="">— выберите —</option>
+                    {stores.map((s) => (
+                      <option key={s} value={s}>{s}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
               {p.kind === "stock" && (
                 <div>
-                  <b>Остатки {p.store}</b>: {p.rows.length} позиций, {p.rows.reduce((a, r) => a + r.qty, 0)} шт. на{" "}
+                  <b>Остатки {p.store}</b>: {p.rows.length} {plural(p.rows.length, "позиция", "позиции", "позиций")}, {p.rows.reduce((a, r) => a + r.qty, 0)} шт. на{" "}
                   {formatTenge(p.rows.reduce((a, r) => a + r.qty * r.cost, 0))} по закупу
                 </div>
               )}
               {p.kind === "sales" && (
                 <div>
-                  <b>Продажи {p.store}</b> {ru(p.from)} — {ru(p.to)}: {p.rows.length} продаж на{" "}
+                  <b>Продажи {p.store}</b> {ru(p.from)} — {ru(p.to)}: {p.rows.length} {plural(p.rows.length, "продажа", "продажи", "продаж")} на{" "}
                   {formatTenge(p.rows.reduce((a, r) => a + r.sum, 0))}
                   <div className="text-xs text-muted">Итоги дней за этот период заменятся данными из отчёта.</div>
                 </div>

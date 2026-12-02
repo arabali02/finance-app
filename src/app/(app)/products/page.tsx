@@ -38,7 +38,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">Товары</h1>
-      <ImportReports />
+      <ImportReports stores={stores.map((s) => s.name)} />
 
       <div className="flex flex-wrap gap-2">
         {stores.map((s) => (

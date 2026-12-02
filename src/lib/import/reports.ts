@@ -76,7 +76,7 @@ export function parseStock(rows: string[][]): ProductRow[] {
     }));
 }
 
-function method(raw: string): PayMethod {
+export function payMethod(raw: string): PayMethod {
   const m = squash(raw).toLowerCase();
   if (m.startsWith("налич")) return "cash";
   if (m.startsWith("безнал")) return "kaspi";
@@ -96,7 +96,7 @@ export function parseSales(rows: string[][]): SaleRow[] {
       name: clean(r[5]),
       qty: Number(squash(r[8])) || 0,
       sum: money(r[11]),
-      method: method(r[13]),
+      method: payMethod(r[13]),
       returned: /возврат/i.test(squash(r[17])),
     });
   }

@@ -1,0 +1,65 @@
+import { describe, it, expect } from "vitest";
+import ExcelJS from "exceljs";
+import { readXlsxRows } from "./excel";
+import { parseByHeaders } from "./headers";
+
+async function xlsx(build: (ws: ExcelJS.Worksheet) => void) {
+  const wb = new ExcelJS.Workbook();
+  build(wb.addWorksheet("Отчет"));
+  return readXlsxRows(await wb.xlsx.writeBuffer());
+}
+
+describe("Excel: отчёт по остаткам", () => {
+  it("двухстрочная шапка с объединёнными «Цена закупа» / «Цена продажи»", async () => {
+    const rows = await xlsx((ws) => {
+      ws.addRow(["Отчет по остаткам товаров"]);
+      ws.addRow(["Kemel"]);
+      ws.addRow(["Артикул", "Штрихкод", "Наименование", "Цвет", "Размер", "Кол-во", "Количество в упаковке", "Всего, шт", "Цена закупа", "", "Цена продажи", ""]);
+      ws.addRow(["", "", "", "", "", "", "", "", "Цена", "Сумма", "Цена", "Сумма"]);
+      ws.mergeCells("I3:J3");
+      ws.mergeCells("K3:L3");
+      ws.addRow(["Барсетка"]);
+      ws.addRow(["0105336122", "2027550168120", "Барсетка Kemel", "-", "-", 0, 1, 0, 4200, 0, 11900, 0]);
+      ws.addRow(["0100596874", 2020039261022, "куртка Manzone (Черный / 3XL)", "Black", "3XL", 1, 1, 1, 21500, 21500, 29900, 29900]);
+      ws.addRow(["Итого", "", "", "", "", 1, "", 1, "", 21500, "", 29900]);
+    });
+    const r = parseByHeaders(rows);
+    expect(r.kind).toBe("stock");
+    expect(r.kind === "stock" && r.store).toBe("Kemel");
+    expect(r.kind === "stock" && r.rows).toEqual([
+      { article: "0105336122", barcode: "2027550168120", name: "Барсетка Kemel", color: "", size: "", qty: 0, cost: 4200, price: 11900 },
+      { article: "0100596874", barcode: "2020039261022", name: "куртка Manzone (Черный / 3XL)", color: "Black", size: "3XL", qty: 1, cost: 21500, price: 29900 },
+    ]);
+  });
+});
+
+describe("Excel: отчёт по продажам", () => {
+  it("даты как дата Excel и как текст, способы оплаты, возвраты, период по датам", async () => {
+    const rows = await xlsx((ws) => {
+      ws.addRow(["Отчет по продажам"]);
+      ws.addRow(["Дата", "Время", "Артикул", "Штрихкод", "Номенкл. номер", "Наименование", "Цвет", "Размер", "Количество", "Цена", "Скидка", "Сумма", "Сумма скидки", "Способ расчета", "Тип безнал. оплаты", "Клиент", "Продавец", "Примечание"]);
+      ws.addRow([new Date(Date.UTC(2026, 9, 24)), "17:45:41", "0109566072", "2024913461121", "-", "Куртка", "Gray", "L", 1, 23900, 0, 23900, 0, "Безналичные", "Банковская карта", "Частное лицо", "Кассир", "-"]);
+      ws.addRow(["25.10.2026", "10:31:28", "0101516042", "2025773460722", "-", "Ветровка", "White", "L", 2, 13000, 0, "26 000.00", 0, "Наличные", "-", "Частное лицо", "Кассир", "-"]);
+      ws.addRow(["25.10.2026", "11:00:00", "0101516042", "2025773460722", "-", "Ветровка", "White", "L", 1, 13000, 0, 13000, 0, "Смешанный", "-", "Частное лицо", "Кассир", "Оформлен возврат №3 от 26.10.2026"]);
+      ws.addRow(["", "", "", "", "", "", "", "", "", "ИТОГО:", "", 62900, 0]);
+    });
+    const r = parseByHeaders(rows);
+    expect(r.kind).toBe("sales");
+    if (r.kind !== "sales") return;
+    expect(r.from).toBe("2026-10-24");
+    expect(r.to).toBe("2026-10-25");
+    expect(r.rows).toEqual([
+      { date: "2026-10-24", article: "0109566072", barcode: "2024913461121", name: "Куртка", qty: 1, sum: 23900, method: "kaspi", returned: false },
+      { date: "2026-10-25", article: "0101516042", barcode: "2025773460722", name: "Ветровка", qty: 2, sum: 26000, method: "cash", returned: false },
+      { date: "2026-10-25", article: "0101516042", barcode: "2025773460722", name: "Ветровка", qty: 1, sum: 13000, method: "mixed", returned: true },
+    ]);
+  });
+});
+
+it("незнакомая таблица", async () => {
+  const rows = await xlsx((ws) => {
+    ws.addRow(["Имя", "Телефон"]);
+    ws.addRow(["Али", "777"]);
+  });
+  expect(parseByHeaders(rows).kind).toBe("unknown");
+});

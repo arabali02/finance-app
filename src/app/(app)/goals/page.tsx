@@ -17,7 +17,7 @@ export default async function GoalsPage() {
           <section key={g.id} className="card space-y-3">
             <div className="flex items-baseline justify-between gap-2">
               <h2 className="font-semibold">{g.name}</h2>
-              <span className="text-2xl font-bold">{pct}%</span>
+              <span className="figure text-3xl">{pct}%</span>
             </div>
             <div className="h-3 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={g.name}>
               <div className="h-full rounded-full bg-accent transition-all" style={{ width: `${pct}%` }} />

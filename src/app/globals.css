@@ -1,36 +1,38 @@
 @import "tailwindcss";
 
 :root {
-  --bg: #f6f5f1;
+  /* «Ателье»: фарфор, чернила, старая латунь */
+  --bg: #eceef1;
   --surface: #ffffff;
-  --surface-2: #efeee8;
-  --text: #1b1d1a;
-  --muted: #6b6f66;
-  --border: #e2e0d8;
-  --accent: #1f6f4a;
+  --surface-2: #f3f4f6;
+  --text: #141a24;
+  --muted: #687080;
+  --border: #dde0e5;
+  --accent: #8a6a2b;
   --accent-text: #ffffff;
-  --positive: #1f7a4d;
-  --negative: #c2412d;
-  --series-1: #257de0;
-  --series-2: #f47230;
-  --grid: #e8e6df;
+  --positive: #1d6a50;
+  --negative: #a3352c;
+  --series-1: #a5761a;
+  --series-2: #2f6ac0;
+  --grid: #e6e8ec;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #121412;
-    --surface: #1b1e1b;
-    --surface-2: #252925;
-    --text: #ecede8;
-    --muted: #9aa094;
-    --border: #2f342f;
-    --accent: #4cc38a;
-    --accent-text: #0d1a12;
-    --positive: #5fd39a;
-    --negative: #ff7a63;
-    --series-1: #338ced;
-    --series-2: #e76624;
-    --grid: #2a2f2a;
+    /* полночная шерсть, слоновая кость, латунь */
+    --bg: #0c111d;
+    --surface: #141a28;
+    --surface-2: #1c2334;
+    --text: #ece7dc;
+    --muted: #8f97a8;
+    --border: #232b3d;
+    --accent: #cdae6e;
+    --accent-text: #16120a;
+    --positive: #79c7a4;
+    --negative: #e8836f;
+    --series-1: #c4952f;
+    --series-2: #6a95e6;
+    --grid: #1f2636;
   }
 }
 
@@ -45,7 +47,8 @@
   --color-accent-text: var(--accent-text);
   --color-positive: var(--positive);
   --color-negative: var(--negative);
-  --font-sans: var(--font-manrope), system-ui, sans-serif;
+  --font-sans: var(--font-golos), system-ui, sans-serif;
+  --font-display: var(--font-cormorant), Georgia, serif;
 }
 
 body {
@@ -57,15 +60,20 @@ body {
 
 @layer components {
   .field {
-    @apply w-full rounded-xl border border-border bg-bg px-3 py-3 text-base outline-none focus:border-accent;
+    @apply w-full rounded-xl border border-border bg-bg px-3 py-3 text-base outline-none focus:border-accent focus:ring-1 focus:ring-accent;
   }
   .btn-primary {
-    @apply rounded-xl bg-accent px-4 py-3 font-semibold text-accent-text disabled:opacity-60 active:scale-[0.99] transition;
+    @apply rounded-xl bg-accent px-4 py-3 font-semibold tracking-wide text-accent-text disabled:opacity-60 active:scale-[0.99] transition;
   }
   .btn-ghost {
     @apply rounded-xl border border-border bg-surface px-4 py-3 font-medium active:scale-[0.99] transition;
   }
   .card {
-    @apply rounded-2xl border border-border bg-surface p-4;
+    @apply rounded-2xl border border-border bg-surface p-5;
+  }
+  /* главная цифра — антиква, как гравировка на латунной табличке */
+  .figure {
+    @apply font-display font-semibold leading-none tracking-tight;
+    font-variant-numeric: lining-nums tabular-nums;
   }
 }

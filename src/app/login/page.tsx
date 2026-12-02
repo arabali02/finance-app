@@ -11,7 +11,7 @@ export default function LoginPage() {
     <main className="min-h-dvh flex items-center justify-center px-4">
       <form onSubmit={submit} className="w-full max-w-sm bg-surface border border-border rounded-2xl p-6 space-y-4">
         <div>
-          <h1 className="text-2xl font-bold">Касса</h1>
+          <h1 className="figure text-4xl">Касса</h1>
           <p className="text-muted text-sm">Учёт KEMEL и JARYQ</p>
         </div>
         <label className="block space-y-1">

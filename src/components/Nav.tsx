@@ -28,7 +28,7 @@ export function Nav() {
     <>
       <aside className="hidden md:flex fixed inset-y-0 left-0 w-56 flex-col gap-1 border-r border-border bg-surface p-4">
         <div className="mb-6 px-2">
-          <div className="text-xl font-bold">Касса</div>
+          <div className="figure text-3xl">Касса</div>
           <div className="text-xs text-muted">KEMEL · JARYQ</div>
         </div>
         {ALL.map((it) => (

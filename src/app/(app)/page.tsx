@@ -16,12 +16,12 @@ async function ProfitCard({ title, from, to }: { title: string; from: string; to
         <h2 className="font-semibold">{title}</h2>
         <span className="text-xs text-muted">чистая прибыль</span>
       </div>
-      <Money value={total.net} signed className="block text-4xl font-bold tracking-tight" />
+      <Money value={total.net} signed className="figure block text-5xl" />
       <div className="grid grid-cols-2 gap-3">
         {byStore.map((s) => (
           <div key={s.storeId} className="rounded-xl bg-surface-2 p-3">
             <div className="text-xs text-muted">{name(s.storeId)}</div>
-            <Money value={s.net} signed className="text-lg font-semibold" />
+            <Money value={s.net} signed className="figure text-2xl" />
             <div className="text-xs text-muted">
               выручка <Money value={s.revenue} />
             </div>

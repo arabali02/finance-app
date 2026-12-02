@@ -9,7 +9,7 @@ import { parseByHeaders } from "@/lib/import/headers";
 import { formatTenge } from "@/lib/finance/format";
 
 type Parsed =
-  | { file: string; kind: "stock"; store: string; rows: ProductRow[] }
+  | { file: string; kind: "stock"; store: string; rows: ProductRow[]; hasCost: boolean }
   | { file: string; kind: "sales"; store: string; from: string; to: string; rows: SaleRow[] }
   | { file: string; kind: "error"; error: string };
 
@@ -45,7 +45,7 @@ async function readPdf(file: File): Promise<Parsed> {
     const rows = await extractRows(new Uint8Array(await file.arrayBuffer()), pdfjs as never);
     const info = detectReport(rows);
     if (info.kind === "unknown") return { file: file.name, kind: "error", error: "Не похоже на отчёт кассы (остатки или продажи)" };
-    if (info.kind === "stock") return { file: file.name, kind: "stock", store: info.store, rows: parseStock(rows) };
+    if (info.kind === "stock") return { file: file.name, kind: "stock", store: info.store, rows: parseStock(rows), hasCost: true };
     return { file: file.name, kind: "sales", store: info.store, from: info.from, to: info.to, rows: parseSales(rows) };
   } catch {
     return { file: file.name, kind: "error", error: "Не удалось прочитать PDF" };
@@ -78,7 +78,7 @@ export function ImportReports({ stores }: { stores: string[] }) {
         out.push({ ok: false, text: `${p.file}: выберите магазин` });
         continue;
       }
-      const r = p.kind === "stock" ? await importStock(p.store, p.rows) : await importSales(p.store, p.rows);
+      const r = p.kind === "stock" ? await importStock(p.store, p.rows, p.hasCost) : await importSales(p.store, p.rows);
       out.push({ ok: !r.error, text: r.error ?? r.message ?? "" });
     }
     setResults(out);
@@ -135,8 +135,15 @@ export function ImportReports({ stores }: { stores: string[] }) {
               )}
               {p.kind === "stock" && (
                 <div>
-                  <b>Остатки {p.store}</b>: {p.rows.length} {plural(p.rows.length, "позиция", "позиции", "позиций")}, {p.rows.reduce((a, r) => a + r.qty, 0)} шт. на{" "}
-                  {formatTenge(p.rows.reduce((a, r) => a + r.qty * r.cost, 0))} по закупу
+                  <b>Остатки {p.store}</b>: {p.rows.length} {plural(p.rows.length, "позиция", "позиции", "позиций")},{" "}
+                  {p.rows.reduce((a, r) => a + r.qty, 0)} шт.
+                  {p.hasCost ? (
+                    <> на {formatTenge(p.rows.reduce((a, r) => a + r.qty * r.cost, 0))} по закупу</>
+                  ) : (
+                    <div className="text-xs text-muted">
+                      В этом отчёте нет цены закупа — обновятся остатки и цены продажи. Для прибыли нужен «Отчет по остаткам товаров» с ценой закупа.
+                    </div>
+                  )}
                 </div>
               )}
               {p.kind === "sales" && (

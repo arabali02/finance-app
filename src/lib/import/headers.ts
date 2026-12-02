@@ -3,7 +3,7 @@
 import { payMethod, type ProductRow, type SaleRow } from "./reports";
 
 export type HeaderParse =
-  | { kind: "stock"; store: string; rows: ProductRow[] }
+  | { kind: "stock"; store: string; rows: ProductRow[]; /** есть ли в отчёте цена закупа */ hasCost: boolean }
   | { kind: "sales"; store: string; from: string; to: string; rows: SaleRow[] }
   | { kind: "unknown" };
 
@@ -84,8 +84,11 @@ export function parseByHeaders(rows: string[][]): HeaderParse {
   }
 
   const cost = col((l) => l.includes("закуп") && !l.includes("сумм"));
-  const price = col((l) => l.includes("продаж") && !l.includes("сумм"));
-  if (cost < 0) return { kind: "unknown" };
+  let price = col((l) => l.includes("продаж") && !l.includes("сумм") && !l.includes("продано"));
+  // «Остаток товаров и продажи за период»: «Цена товара» — цена продажи, закупа нет
+  if (price < 0) price = col((l) => l.startsWith("цена") && !l.includes("закуп") && !l.includes("сумм"));
+  const hasQtyCol = labels.some((l) => l.includes("остат") || l.includes("всего") || l.startsWith("кол"));
+  if (cost < 0 && (price < 0 || !hasQtyCol)) return { kind: "unknown" };
   let qty = col((l) => l.includes("всего"));
   if (qty < 0) qty = col((l) => (l.startsWith("кол") || l.includes("остат")) && !l.includes("упаков"));
   const color = col((l) => l.startsWith("цвет"));
@@ -101,9 +104,9 @@ export function parseByHeaders(rows: string[][]): HeaderParse {
       color: color >= 0 ? dash(clean(r[color])) : "",
       size: size >= 0 ? dash(clean(r[size])) : "",
       qty: qty >= 0 ? num(r[qty]) : 0,
-      cost: money(r[cost]),
+      cost: cost >= 0 ? money(r[cost]) : 0,
       price: price >= 0 ? money(r[price]) : 0,
     });
   }
-  return { kind: "stock", store, rows: out };
+  return { kind: "stock", store, rows: out, hasCost: cost >= 0 };
 }

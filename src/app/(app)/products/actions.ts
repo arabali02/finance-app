@@ -17,7 +17,7 @@ async function findStore(sb: Sb, name: string) {
   return data?.[0] ?? null;
 }
 
-export async function importStock(storeName: string, rows: ProductRow[]): Promise<ImportResult> {
+export async function importStock(storeName: string, rows: ProductRow[], hasCost = true): Promise<ImportResult> {
   if (!Array.isArray(rows) || rows.length === 0 || rows.length > MAX_ROWS) return { error: "В отчёте нет товаров" };
   if (!rows.every((r) => r.barcode && r.name && isInt(r.cost) && isInt(r.price) && typeof r.qty === "number"))
     return { error: "Отчёт прочитан с ошибками — загрузите его ещё раз" };
@@ -36,7 +36,8 @@ export async function importStock(storeName: string, rows: ProductRow[]): Promis
     color: r.color,
     size: r.size,
     qty: r.qty,
-    cost: r.cost,
+    // нет закупа в отчёте — не трогаем уже известный закуп (у новых товаров будет 0)
+    ...(hasCost ? { cost: r.cost } : {}),
     price: r.price,
     updated_at: now,
   }));
@@ -45,7 +46,9 @@ export async function importStock(storeName: string, rows: ProductRow[]): Promis
     if (error) return { error: "Не удалось сохранить товары" };
   }
   revalidatePath("/", "layout");
-  return { message: `${store.name}: товаров обновлено — ${payload.length}` };
+  return {
+    message: `${store.name}: товаров обновлено — ${payload.length}` + (hasCost ? "" : " (без цены закупа — закуп не изменён)"),
+  };
 }
 
 export async function importSales(storeName: string, sales: SaleRow[]): Promise<ImportResult> {

@@ -26,6 +26,7 @@ describe("Excel: отчёт по остаткам", () => {
     const r = parseByHeaders(rows);
     expect(r.kind).toBe("stock");
     expect(r.kind === "stock" && r.store).toBe("Kemel");
+    expect(r.kind === "stock" && r.hasCost).toBe(true);
     expect(r.kind === "stock" && r.rows).toEqual([
       { article: "0105336122", barcode: "2027550168120", name: "Барсетка Kemel", color: "", size: "", qty: 0, cost: 4200, price: 11900 },
       { article: "0100596874", barcode: "2020039261022", name: "куртка Manzone (Черный / 3XL)", color: "Black", size: "3XL", qty: 1, cost: 21500, price: 29900 },
@@ -52,6 +53,30 @@ describe("Excel: отчёт по продажам", () => {
       { date: "2026-10-24", article: "0109566072", barcode: "2024913461121", name: "Куртка", qty: 1, sum: 23900, method: "kaspi", returned: false },
       { date: "2026-10-25", article: "0101516042", barcode: "2025773460722", name: "Ветровка", qty: 2, sum: 26000, method: "cash", returned: false },
       { date: "2026-10-25", article: "0101516042", barcode: "2025773460722", name: "Ветровка", qty: 1, sum: 13000, method: "mixed", returned: true },
+    ]);
+  });
+});
+
+describe("Excel: «Остаток товаров и продажи за период» (без цены закупа)", () => {
+  it("товары и цены читаются, закупа нет — hasCost=false", async () => {
+    const rows = await xlsx((ws) => {
+      for (const t of ["Остаток товаров и продажи за период", "Период: 01.11.2026 - 02.12.2026", "Торговые точки: Jaryq.store", "Дата формирования: 02.12.2026"]) {
+        const r = ws.addRow([t]);
+        ws.mergeCells(r.number, 1, r.number, 9);
+      }
+      ws.addRow([]);
+      ws.addRow(["Наименование", "Цвет", "Размер", "Штрихкод", "Артикул", "Номенклатурный №", "Цена товара", "Остаток", "Продано за период"]);
+      ws.addRow(["Asics зимний (Черный / 39)", "Black", "39", "2027251861525", "0108576056", "–", 16900, 0, 1]);
+      ws.addRow(["Часы VIKEC", "-", "-", "2029400368051", "0105596159", "–", 9990, 2, 0]);
+    });
+    const r = parseByHeaders(rows);
+    expect(r.kind).toBe("stock");
+    if (r.kind !== "stock") return;
+    expect(r.store).toBe("Jaryq");
+    expect(r.hasCost).toBe(false);
+    expect(r.rows).toEqual([
+      { article: "0108576056", barcode: "2027251861525", name: "Asics зимний (Черный / 39)", color: "Black", size: "39", qty: 0, cost: 0, price: 16900 },
+      { article: "0105596159", barcode: "2029400368051", name: "Часы VIKEC", color: "", size: "", qty: 2, cost: 0, price: 9990 },
     ]);
   });
 });

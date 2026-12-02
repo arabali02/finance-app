@@ -8,7 +8,7 @@ const stores: Store[] = [
 ];
 
 describe("computeProfit", () => {
-  it("считает чистую прибыль по магазинам с общим расходом", () => {
+  it("считает чистую прибыль; налог только с безнала (Kaspi 100 000 → 2 000)", () => {
     const r = computeProfit({
       stores,
       sales: [{ storeId: "A", date: "2026-11-26", kaspi: 100000, cash: 50000, terminal: 0, cogs: 60000 }],
@@ -20,9 +20,9 @@ describe("computeProfit", () => {
     });
     const a = r.byStore.find((s) => s.storeId === "A")!;
     const b = r.byStore.find((s) => s.storeId === "B")!;
-    expect(a).toEqual({ storeId: "A", revenue: 150000, cogs: 60000, opex: 25001, tax: 3000, net: 61999 });
+    expect(a).toEqual({ storeId: "A", revenue: 150000, cogs: 60000, opex: 25001, tax: 2000, net: 62999 });
     expect(b).toEqual({ storeId: "B", revenue: 0, cogs: 0, opex: 5000, tax: 0, net: -5000 });
-    expect(r.total).toEqual({ revenue: 150000, cogs: 60000, opex: 30001, tax: 3000, net: 56999 });
+    expect(r.total).toEqual({ revenue: 150000, cogs: 60000, opex: 30001, tax: 2000, net: 57999 });
   });
 
   it("себестоимость больше выручки даёт отрицательную прибыль", () => {
@@ -52,6 +52,19 @@ describe("смешанная оплата", () => {
       taxRate: 0,
     });
     expect(r.total.revenue).toBe(180);
+  });
+});
+
+describe("налог только с безналичной оплаты", () => {
+  it("наличные не облагаются, Kaspi, терминал и смешанная — облагаются", () => {
+    const r = computeProfit({
+      stores,
+      sales: [{ storeId: "A", date: "2026-12-01", kaspi: 100000, cash: 500000, terminal: 20000, mixed: 30000, cogs: 0 }],
+      expenses: [],
+      taxRate: 0.02,
+    });
+    expect(r.total.tax).toBe(3000);
+    expect(r.total.revenue).toBe(650000);
   });
 });
 

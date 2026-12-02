@@ -87,7 +87,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       <CategoryChart data={byCategory} />
       {byCategory.length === 0 && <p className="card text-muted">Расходов за период нет.</p>}
       <p className="text-xs text-muted">
-        Общие расходы делятся между магазинами поровну. Налог — {Math.round(data.taxRate * 1000) / 10}% от выручки.
+        Общие расходы делятся между магазинами поровну. Налог — {Math.round(data.taxRate * 1000) / 10}% только с безналичной выручки (Kaspi и смешанная оплата).
         Закуплено товара за период: <Money value={data.purchasesTotal} /> (не входит в прибыль).
       </p>
     </div>

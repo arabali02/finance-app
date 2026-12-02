@@ -7,13 +7,15 @@ export function computeProfit(input: {
   taxRate: number;
 }): { byStore: StoreProfit[]; total: ProfitTotals } {
   const stores = [...input.stores].sort((a, b) => a.sortOrder - b.sortOrder);
-  const acc = new Map<string, { revenue: number; cogs: number; opex: number }>();
-  for (const s of stores) acc.set(s.id, { revenue: 0, cogs: 0, opex: 0 });
+  const acc = new Map<string, { revenue: number; cogs: number; opex: number; taxable: number }>();
+  for (const s of stores) acc.set(s.id, { revenue: 0, cogs: 0, opex: 0, taxable: 0 });
 
   for (const sale of input.sales) {
     const a = acc.get(sale.storeId);
     if (!a) continue;
     a.revenue += sale.kaspi + sale.cash + sale.terminal + (sale.mixed ?? 0);
+    // налог (упрощёнка) — только с безналичной выручки; смешанная оплата считается безналом целиком
+    a.taxable += sale.kaspi + sale.terminal + (sale.mixed ?? 0);
     a.cogs += sale.cogs;
   }
 
@@ -34,8 +36,8 @@ export function computeProfit(input: {
   }
 
   const byStore: StoreProfit[] = stores.map((s) => {
-    const a = acc.get(s.id)!;
-    const tax = Math.round(a.revenue * input.taxRate);
+    const { taxable, ...a } = acc.get(s.id)!;
+    const tax = Math.round(taxable * input.taxRate);
     return { storeId: s.id, ...a, tax, net: a.revenue - a.cogs - a.opex - tax };
   });
 

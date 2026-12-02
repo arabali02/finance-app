@@ -13,7 +13,7 @@ export function TaxForm({ percent }: { percent: number }) {
       <h2 className="font-semibold">Налог (упрощёнка)</h2>
       <div className="flex items-center gap-2">
         <input name="tax_percent" inputMode="decimal" defaultValue={String(percent)} className="field w-24" aria-label="Ставка налога, %" />
-        <span className="text-muted">% от выручки</span>
+        <span className="text-muted">% с безнала (Kaspi)</span>
         <button disabled={pending} className="btn-primary ml-auto py-2">Сохранить</button>
       </div>
       {state.error && <p role="alert" className="text-sm text-negative">{state.error}</p>}

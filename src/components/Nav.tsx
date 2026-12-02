@@ -46,7 +46,7 @@ export function Nav() {
         </Link>
       </aside>
 
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-20 grid grid-cols-5 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)]">
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-20 grid grid-cols-5 border-t border-border bg-surface/95 backdrop-blur pb-[max(env(safe-area-inset-bottom),0.5rem)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
         {MOBILE_MAIN.map((it) => tab(it, active(it.href)))}
         <Link href="/add" aria-label="Добавить запись" className="flex items-center justify-center">
           <span className="flex h-12 w-12 items-center justify-center rounded-full bg-accent text-3xl leading-none text-accent-text shadow-md">

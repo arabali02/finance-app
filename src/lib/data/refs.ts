@@ -29,6 +29,19 @@ export async function getCategories(scope?: Category["scope"]): Promise<Category
   return (data ?? []) as Category[];
 }
 
+export type FixedCostRow = { id: string; store_id: string | null; category_id: string; name: string; amount: number };
+
+/** Постоянные расходы. Если таблицы ещё нет (SQL не запущен) — пустой список, сайт не падает. */
+export const getFixedCosts = cache(async (): Promise<FixedCostRow[]> => {
+  const sb = await createServerClient();
+  const { data, error } = await sb.from("fixed_costs").select("id,store_id,category_id,name,amount").order("created_at");
+  if (error) {
+    if (error.code === "PGRST205" || error.code === "42P01") return [];
+    throw error;
+  }
+  return (data ?? []).map((r) => ({ ...r, amount: Number(r.amount) }));
+});
+
 export const getTaxRate = cache(async (): Promise<number> => {
   const sb = await createServerClient();
   const { data, error } = await sb.from("settings").select("tax_rate").maybeSingle();

@@ -1,0 +1,21 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Kassa KEMEL JARYQ//RU
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:kassa-daily-sales-report@finance-app
+DTSTAMP:20261202T000000Z
+DTSTART:20261202T161000Z
+DURATION:PT10M
+RRULE:FREQ=DAILY
+SUMMARY:Касса: загрузить отчёт за смену
+DESCRIPTION:Beksar → Отчёт по продажам за сегодня (PDF или Excel) → Касса → Товары → Выбрать файлы
+URL:https://finance-app-rho-dun-13.vercel.app/products
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Загрузить отчёт по продажам за смену
+TRIGGER:PT0M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

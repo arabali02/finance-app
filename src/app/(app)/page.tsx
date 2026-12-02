@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { AddButton } from "@/components/Nav";
 import { Money } from "@/components/Money";
 import { loadPeriod } from "@/lib/data/loadPeriod";
 import { computeProfit } from "@/lib/finance/profit";
@@ -63,7 +62,6 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       )}
       <ProfitCard title="Сегодня" from={today} to={today} />
       <ProfitCard title={`Месяц — ${MONTHS[Number(today.slice(5, 7)) - 1]}`} from={month.from} to={month.to} />
-      <AddButton />
     </div>
   );
 }

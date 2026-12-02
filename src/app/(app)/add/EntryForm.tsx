@@ -76,7 +76,7 @@ function Chips<T extends string>({ name, options, value, onChange }: {
           key={o.value}
           onClick={() => onChange(o.value)}
           aria-pressed={value === o.value}
-          className={`rounded-full border px-4 py-2 text-sm transition ${
+          className={`min-h-11 rounded-full border px-4 py-2.5 text-sm transition ${
             value === o.value ? "border-accent bg-accent text-accent-text font-semibold" : "border-border bg-surface"
           }`}
         >
@@ -123,11 +123,12 @@ export function EntryForm({ stores, categories, initial }: { stores: Store[]; ca
 
         {type === "sale" ? (
           <>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="grid grid-cols-2 gap-3">
               <Money name="kaspi" label="Kaspi" defaultValue={initial.kaspi} error={fe.kaspi} onValue={(n) => setSum((s) => ({ ...s, kaspi: n }))} autoFocus={!editing} />
               <Money name="cash" label="Наличные" defaultValue={initial.cash} error={fe.cash} onValue={(n) => setSum((s) => ({ ...s, cash: n }))} />
-              <Money name="terminal" label="Терминал" defaultValue={initial.terminal} error={fe.terminal} onValue={(n) => setSum((s) => ({ ...s, terminal: n }))} />
             </div>
+            {/* терминал не используется — сохраняем прежнее значение при правке */}
+            <input type="hidden" name="terminal" value={initial.terminal ?? 0} />
             <div className="flex items-baseline justify-between rounded-xl bg-surface-2 px-3 py-2">
               <span className="text-sm text-muted">Выручка за день</span>
               <span className="text-lg font-bold">{formatTenge(sum.kaspi + sum.cash + sum.terminal)}</span>

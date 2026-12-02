@@ -1,8 +1,10 @@
 import { createServerClient as createSsrClient } from "@supabase/ssr";
 import { SUPABASE_KEY, SUPABASE_URL } from "@/lib/supabase/config";
 import { cookies } from "next/headers";
+import { cache } from "react";
 
-export async function createServerClient() {
+// один клиент на запрос
+export const createServerClient = cache(async () => {
   const cookieStore = await cookies();
   return createSsrClient(SUPABASE_URL, SUPABASE_KEY, {
     cookies: {
@@ -18,4 +20,4 @@ export async function createServerClient() {
       },
     },
   });
-}
+});

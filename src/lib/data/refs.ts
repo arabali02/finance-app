@@ -1,9 +1,11 @@
+import { cache } from "react";
 import { createServerClient } from "@/lib/supabase/server";
 import type { Store } from "@/lib/finance/types";
 
 export type Category = { id: string; scope: "business" | "personal"; kind: "income" | "expense"; name: string };
 
-export async function getStores(): Promise<Store[]> {
+// cache: одна загрузка на запрос, даже если страница просит несколько раз
+export const getStores = cache(async (): Promise<Store[]> => {
   const sb = await createServerClient();
   const load = () => sb.from("stores").select("id,name,sort_order").order("sort_order");
   let { data, error } = await load();
@@ -16,7 +18,7 @@ export async function getStores(): Promise<Store[]> {
     if (error) throw error;
   }
   return (data ?? []).map((s) => ({ id: s.id, name: s.name, sortOrder: s.sort_order }));
-}
+});
 
 export async function getCategories(scope?: Category["scope"]): Promise<Category[]> {
   const sb = await createServerClient();
@@ -27,9 +29,9 @@ export async function getCategories(scope?: Category["scope"]): Promise<Category
   return (data ?? []) as Category[];
 }
 
-export async function getTaxRate(): Promise<number> {
+export const getTaxRate = cache(async (): Promise<number> => {
   const sb = await createServerClient();
   const { data, error } = await sb.from("settings").select("tax_rate").maybeSingle();
   if (error) throw error;
   return data ? Number(data.tax_rate) : 0.02;
-}
+});

@@ -32,7 +32,8 @@ async function loadEdit(edit: string): Promise<EntryInitial | null> {
 export default async function AddPage({ searchParams }: { searchParams: Promise<{ edit?: string; type?: string }> }) {
   const sp = await searchParams;
   const [stores, categories] = await Promise.all([getStores(), getCategories("business")]);
-  let initial: EntryInitial = { type: (TABLE[sp.type as EntryType] ? sp.type : "sale") as EntryType, date: todayLocal() };
+  // продажи приходят из отчётов кассы, поэтому по умолчанию — расход
+  let initial: EntryInitial = { type: (Object.hasOwn(TABLE, sp.type ?? "") ? sp.type : "expense") as EntryType, date: todayLocal() };
   if (sp.edit) {
     const loaded = await loadEdit(sp.edit);
     if (!loaded) notFound();

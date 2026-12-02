@@ -5,6 +5,9 @@ import { createServerClient } from "@/lib/supabase/server";
 import { fetchAll } from "@/lib/data/fetchAll";
 import { getStores } from "@/lib/data/refs";
 
+// длинный список тормозит на телефоне — показываем первые позиции, остальное через поиск
+const LIMIT = 100;
+
 type Product = { id: string; store_id: string; name: string; size: string; qty: number; cost: number; price: number };
 
 export default async function ProductsPage({ searchParams }: { searchParams: Promise<{ store?: string; q?: string; all?: string }> }) {
@@ -66,7 +69,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
 
           <ul className="card divide-y divide-border p-0">
             {list.length === 0 && <li className="p-3 text-muted">Ничего не найдено.</li>}
-            {list.map((p) => {
+            {list.slice(0, LIMIT).map((p) => {
               const markup = p.cost > 0 ? Math.round(((p.price - p.cost) / p.cost) * 100) : null;
               return (
                 <li key={p.id} className="flex items-start justify-between gap-3 p-3">
@@ -84,6 +87,11 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
               );
             })}
           </ul>
+          {list.length > LIMIT && (
+            <p className="text-center text-sm text-muted">
+              Показаны первые {LIMIT} из {list.length}. Найдите нужный товар через поиск.
+            </p>
+          )}
         </>
       )}
     </div>
